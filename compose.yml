@@ -43,7 +43,9 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16
+    # Same major as the production server. A new major needs a new
+    # volume: the old one is never reused across majors.
+    image: postgres:17
     # **200, because the tests run here now.** The suite runs a thousand
     # tests in parallel, each in a throwaway database of its own, and
     # Postgres ships with a limit of 100 connections: past it the
@@ -67,7 +69,7 @@ services:
       POSTGRES_PASSWORD: maestro
       POSTGRES_DB: maestro
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db17-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U maestro"]
       interval: 5s
@@ -76,4 +78,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  db-data:
+  db17-data:

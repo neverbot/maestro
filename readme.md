@@ -282,7 +282,7 @@ is unset**, with `go test` still printing `ok`. Set it:
 
 ```bash
 docker run -d --name maestro-test-pg -e POSTGRES_PASSWORD=postgres \
-  -p 55432:5432 postgres:16
+  -p 55432:5432 postgres:17
 
 export TEST_DATABASE_URL="postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable"
 go test ./...

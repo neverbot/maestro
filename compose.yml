@@ -69,7 +69,7 @@ services:
       POSTGRES_PASSWORD: maestro
       POSTGRES_DB: maestro
     volumes:
-      - db17-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U maestro"]
       interval: 5s
@@ -78,4 +78,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  db17-data:
+  db-data:

@@ -91,8 +91,9 @@ Requires Docker. Every push to master that passes the gate publishes
 docker pull ghcr.io/neverbot/maestro:latest
 ```
 
-Each build is also tagged by its commit, so a deployment can pin to one
-and roll back to it. The compose file in this repository builds from
+The build `latest` pointed at before the current one is kept by digest
+(`ghcr.io/neverbot/maestro@sha256:…`), so a deployment can roll back to
+it; older builds are deleted. The compose file in this repository builds from
 source instead, which is what you want while developing:
 
 ```bash

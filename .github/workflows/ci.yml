@@ -189,18 +189,32 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # `latest` is what a compose file on a server pulls, and the
-          # commit tag is what it pins to when a deployment has to be
-          # held at a known-good build or rolled back to one.
+          # `latest` is the one tag: it is what a compose file on a
+          # server pulls. The build it replaces stays, untagged, as the
+          # rollback target the prune step below keeps.
           tags: |
             type=raw,value=latest
-            type=sha,format=long
           labels: |
             org.opencontainers.image.title=maestro
             org.opencontainers.image.description=Self-hosted workspace where game designers and their AI agents design a game's content
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.licenses=MIT
+
+      # The digest `latest` points at before this build, which the prune
+      # step keeps for a rollback. Empty when there is no `latest` yet or
+      # the lookup failed, and empty skips the prune.
+      - name: Remember the previous latest
+        id: previous
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE: ${{ github.event.repository.name }}
+        run: |
+          digest="$(gh api --paginate "/users/${OWNER}/packages/container/${PACKAGE}/versions?per_page=100" \
+            --jq '.[] | select(.metadata.container.tags | index("latest")) | .name' | head -n1 || true)"
+          echo "Previous latest: ${digest:-none}"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
         uses: docker/build-push-action@v7
@@ -218,6 +232,38 @@ jobs:
           # tag, and a registry client that does not expect one reports
           # the image as a manifest list with no matching platform.
           provenance: false
+
+      # Deletes every version with no tag, or with only `sha-` tags left
+      # from when builds were tagged by commit; keeps `latest`, any other
+      # tag, and the previous latest. Safe only while the image is single
+      # platform with provenance off: an untagged version is then never
+      # a child manifest of a tagged one.
+      - name: Prune untagged images
+        if: steps.previous.outputs.digest != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE: ${{ github.event.repository.name }}
+          KEEP: ${{ steps.previous.outputs.digest }}
+        run: |
+          base="/users/${OWNER}/packages/container/${PACKAGE}/versions"
+          gh api --paginate "${base}?per_page=100" \
+            --jq '.[] | select(all(.metadata.container.tags[]; startswith("sha-"))) | "\(.id) \(.name)"' | {
+            failed=0
+            while read -r id digest; do
+              if [ "$digest" = "$KEEP" ]; then
+                echo "keep ${digest} (previous latest)"
+                continue
+              fi
+              if gh api -X DELETE "${base}/${id}" > /dev/null; then
+                echo "deleted ${digest}"
+              else
+                echo "::error::could not delete ${digest}"
+                failed=1
+              fi
+            done
+            exit "$failed"
+          }
 
   # The documentation site, published from the same green master the
   # image is. It was a workflow of its own, which meant the site went up

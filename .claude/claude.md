@@ -164,9 +164,10 @@ artefacts written to disk are English regardless.
 - **Deployment:** Docker Compose, a reverse proxy in front. The primary
   branch is `master`. CI builds the image, smoke-tests it against a
   real Postgres and, when both gates pass on master, publishes it to
-  `ghcr.io/neverbot/maestro:latest` plus a commit-tagged image a
-  deployment can pin to or roll back to. Nothing is published from a
-  branch or a pull request. The binaries are `maestro`,
+  `ghcr.io/neverbot/maestro:latest`, then prunes the registry down to
+  that and the previous `latest`, kept by digest for a rollback.
+  Nothing is published from a branch or a pull request. The binaries
+  are `maestro`,
   `maestro-skilldoc`, `maestro-docs` and `maestro-demo`. The last is a
   development tool the image does not contain: `make demo` writes the
   game a screen needs in order to be judged — a prerequisite cycle,
